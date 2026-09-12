@@ -1,0 +1,153 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Closing Time</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b09;font-family:Inter,sans-serif;color:#ece8df;overflow:hidden}
+#hud{position:fixed;top:14px;left:14px;background:rgba(12,10,8,.8);padding:13px 15px;border-radius:10px;z-index:5;max-width:255px}
+#hud h1{font-family:Fraunces,serif;font-weight:600;font-size:18px;margin:0 0 2px;letter-spacing:.04em}
+#hud h1 em{font-style:normal;font-weight:300;color:#c9975a}
+#hud .s{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#8a7f70;margin-bottom:6px}
+#hud .m{font-family:'IBM Plex Mono',monospace;font-size:10px;color:#a89c8a;line-height:1.7}
+#hud .m b{color:#ece8df;font-weight:500}
+#stats{position:fixed;top:14px;right:14px;background:rgba(12,10,8,.8);padding:12px 16px;border-radius:10px;font-family:'IBM Plex Mono',monospace;font-size:11px;z-index:5;text-align:right}
+#stats .lbl{color:#8a7f70;font-size:9px;letter-spacing:.1em}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(12,10,8,.88);padding:8px 18px;border-radius:8px;font-family:Fraunces,serif;font-weight:300;font-size:15px;color:#e2c89a;z-index:5}
+#over{position:fixed;inset:0;background:rgba(8,6,5,.93);display:none;align-items:center;justify-content:center;z-index:10}
+#over .card{background:#151109;border:1px solid #3a3124;border-radius:12px;padding:34px 42px;text-align:center;max-width:430px}
+#over h2{font-family:Fraunces,serif;font-weight:300;font-size:30px;margin:0 0 8px}
+#over p{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a89c8a;line-height:1.8}
+#over button{margin-top:14px;background:#7a5a2e;border:none;color:#ece8df;padding:10px 22px;border-radius:8px;cursor:pointer;font-size:13px}
+</style></head><body>
+<div id="hud"><h1>Closing <em>Time</em></h1>
+<div class="s">mall security, third shift. the doors locked at nine.</div>
+<div class="m"><b>wasd</b> move · <b>space</b> swing the maglite<br>collect the <b>5 keycards</b> from the shops<br>reach the <b>security office</b> (green glow)<br>they shuffle. you do not.</div></div>
+<div id="stats"><div class="lbl">HEALTH</div><div id="hp" style="font-size:16px;color:#c96a4a">100</div>
+<div class="lbl" style="margin-top:5px">KEYCARDS</div><div id="kc" style="font-size:16px;color:#d8c98a">0 / 5</div>
+<div class="lbl" style="margin-top:5px">SHUFFLERS DOWN</div><div id="zk" style="font-size:16px;color:#a89c8a">0</div></div>
+<div id="msg">the food court smells worse than usual.</div>
+<div id="over"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><button onclick="location.reload()">clock back in</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0d0b09);scene.fog=new THREE.FogExp2(0x0d0b09,.028);
+const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,140);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.appendChild(ren.domElement);
+scene.add(new THREE.AmbientLight(0x554a3a,.55));
+// mall floor
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshLambertMaterial({color:0x241f18}));floor.rotation.x=-Math.PI/2;scene.add(floor);
+// tile grid lines
+const grid=new THREE.GridHelper(120,60,0x3a332a,0x2e2820);grid.position.y=.02;scene.add(grid);
+// skylight strips
+for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.PlaneGeometry(3,70),new THREE.MeshBasicMaterial({color:0x1a2a30}));
+ s.rotation.x=-Math.PI/2;s.position.set(-30+i*15,58,0);scene.add(s);
+ const l=new THREE.DirectionalLight(0x6a8290,.18);l.position.set(-30+i*15,50,0);scene.add(l);}
+// shop boxes around perimeter + center blocks
+const shops=[];
+function shop(x,z,w,d,h,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));
+ m.position.set(x,h/2,z);scene.add(m);shops.push(m);
+ // shopfront glow strip
+ const g=new THREE.Mesh(new THREE.PlaneGeometry(w*.7,.5),new THREE.MeshBasicMaterial({color:0x8a6a3a}));
+ g.position.set(x,2.6,z+(d/2+.06)*Math.sign(-z||1));if(z<0)g.rotation.y=Math.PI;scene.add(g);return m;}
+shop(-40,-40,24,16,7,0x2e2620);shop(0,-42,26,14,7,0x33291f);shop(40,-40,24,16,7,0x2e2620);
+shop(-42,0,14,30,7,0x33291f);shop(42,0,14,30,7,0x2e2620);
+shop(-40,40,24,16,7,0x2e2620);shop(0,42,26,14,7,0x33291f);
+shop(0,0,18,10,6,0x3a2e20); // center kiosk block
+// planters
+for(let i=0;i<8;i++){const p=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.9,1,9),new THREE.MeshLambertMaterial({color:0x3a3228}));
+ const a=i/8*Math.PI*2;p.position.set(Math.cos(a)*22,.5,Math.sin(a)*22);scene.add(p);
+ const b=new THREE.Mesh(new THREE.SphereGeometry(1.5,7,6),new THREE.MeshLambertMaterial({color:0x2a3a24}));
+ b.position.set(Math.cos(a)*22,2.4,Math.sin(a)*22);scene.add(b);}
+// security office (goal) green glow at corner
+const office=new THREE.Mesh(new THREE.BoxGeometry(12,6,10),new THREE.MeshLambertMaterial({color:0x24302a}));office.position.set(40,3,40);scene.add(office);
+const officeGlow=new THREE.PointLight(0x6ac98a,1.4,24);officeGlow.position.set(40,3,33);scene.add(officeGlow);
+const officeDoor=new THREE.Mesh(new THREE.PlaneGeometry(3,4.4),new THREE.MeshBasicMaterial({color:0x2a5a3a}));officeDoor.position.set(40,2.2,34.9);officeDoor.rotation.y=Math.PI;scene.add(officeDoor);
+// player
+const pl=new THREE.Group();
+const pb=new THREE.Mesh(new THREE.CylinderGeometry(.4,.5,1.5,8),new THREE.MeshLambertMaterial({color:0x4a5560}));pb.position.y=.75;pl.add(pb);
+const ph=new THREE.Mesh(new THREE.SphereGeometry(.32,8,7),new THREE.MeshLambertMaterial({color:0xc9a684}));ph.position.y=1.85;pl.add(ph);
+const lightMesh=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.8,6),new THREE.MeshLambertMaterial({color:0x9a8a5a}));lightMesh.position.set(.5,1.2,.3);lightMesh.rotation.x=.8;pl.add(lightMesh);
+pl.position.set(-30,0,-30);scene.add(pl);
+const torch=new THREE.PointLight(0xf4d9a0,.9,12);pl.add(torch);torch.position.set(0,2.5,0);
+// keycards
+const cards=[];
+const cardSpots=[[-38,-30],[0,-32],[38,-30],[-32,20],[8,8]];
+cardSpots.forEach(([x,z])=>{const c=new THREE.Mesh(new THREE.BoxGeometry(.5,.08,.7),new THREE.MeshBasicMaterial({color:0xd8c96a}));
+ c.position.set(x,1.1,z);scene.add(c);cards.push({m:c,x,z,got:false});
+ const l=new THREE.PointLight(0xd8c96a,.6,7);l.position.set(x,1.5,z);scene.add(l);});
+// zombies
+const zombies=[];const N=14;
+for(let i=0;i<N;i++){const g=new THREE.Group();
+ const b=new THREE.Mesh(new THREE.CylinderGeometry(.42,.52,1.4,8),new THREE.MeshLambertMaterial({color:[0x4a5a42,0x5a4a42,0x42525a][i%3]}));b.position.y=.7;g.add(b);
+ const h=new THREE.Mesh(new THREE.SphereGeometry(.3,8,7),new THREE.MeshLambertMaterial({color:0x9aa08a}));h.position.y=1.72;g.add(h);
+ const arm=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,1,5),new THREE.MeshLambertMaterial({color:0x9aa08a}));
+ arm.rotation.x=Math.PI/2;arm.position.set(0,1.3,.5);g.add(arm);
+ const a=Math.random()*Math.PI*2,r=8+Math.random()*30;
+ g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);scene.add(g);
+ zombies.push({g,alive:true,ph:Math.random()*7});}
+let hp=100,kc=0,zk=0,sim=0,over=false,swing=0;
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault();});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function say(s){document.getElementById('msg').textContent=s;}
+function collideShops(nx,nz){
+ for(const s of shops){const b=s.geometry.parameters;
+  if(Math.abs(nx-s.position.x)<b.width/2+.6&&Math.abs(nz-s.position.z)<b.depth/2+.6)return true;}
+ if(Math.abs(nx-office.position.x)<6.6&&Math.abs(nz-office.position.z)<5.6)return true;
+ return false;}
+function end(won){over=true;
+ document.getElementById('over').style.display='flex';
+ document.getElementById('ovT').textContent=won?'Morning Shift':'Overtime, Forever';
+ document.getElementById('ovP').textContent=won?
+  'you swipe the last card and the office door clicks shut behind you. dawn comes through the skylights. the mall can have itself back.':
+  'the last thing you hear is the mall playlist, still playing to nobody. you were due a raise anyway.';}
+function step(dt){sim+=dt;if(over)return;
+ const sp=10;let mx=0,mz=0;
+ if(keys['w']||keys['arrowup'])mz-=1;if(keys['s']||keys['arrowdown'])mz+=1;
+ if(keys['a']||keys['arrowleft'])mx-=1;if(keys['d']||keys['arrowright'])mx+=1;
+ const ml=Math.hypot(mx,mz);
+ if(ml){const nx=pl.position.x+mx/ml*sp*dt,nz=pl.position.z+mz/ml*sp*dt;
+  if(!collideShops(nx,pl.position.z))pl.position.x=nx;
+  if(!collideShops(pl.position.x,nz))pl.position.z=nz;
+  pl.rotation.y=Math.atan2(mx,mz);}
+ pl.position.x=Math.max(-58,Math.min(58,pl.position.x));
+ pl.position.z=Math.max(-58,Math.min(58,pl.position.z));
+ // swing
+ if(keys[' ']&&swing<=0){swing=.35;
+  zombies.forEach(z=>{if(!z.alive)return;
+   const d=Math.hypot(z.g.position.x-pl.position.x,z.g.position.z-pl.position.z);
+   if(d<2.6){z.alive=false;z.g.visible=false;zk++;
+    document.getElementById('zk').textContent=zk;
+    say(['down.','that one had a pretzel.','stay down this time.','the uniform still fits, sort of.'][zk%4]);}});}
+ if(swing>0){swing-=dt;lightMesh.rotation.x=.8-swing*4;}
+ else lightMesh.rotation.x=.8;
+ // keycards
+ cards.forEach(c=>{if(c.got)return;c.m.rotation.y+=dt*2;
+  if(Math.hypot(pl.position.x-c.x,pl.position.z-c.z)<1.7){c.got=true;c.m.visible=false;kc++;
+   document.getElementById('kc').textContent=kc+' / 5';
+   say(kc<5?'keycard '+(kc)+' of five.':'all five. the office, now.');}});
+ // zombies shamble toward player
+ zombies.forEach(z=>{if(!z.alive)return;
+  const dx=pl.position.x-z.g.position.x,dz=pl.position.z-z.g.position.z,d=Math.hypot(dx,dz);
+  if(d<34&&d>.1){const v=(2.2+Math.sin(z.ph)*.6);
+   const nx=z.g.position.x+dx/d*v*dt,nz=z.g.position.z+dz/d*v*dt;
+   if(!collideShops(nx,nz)){z.g.position.x=nx;z.g.position.z=nz;}
+   z.g.rotation.y=Math.atan2(dx,dz);}
+  z.g.position.y=Math.abs(Math.sin(sim*2.2+z.ph))*.06;
+  if(d<1.3){hp-=dt*22;document.getElementById('hp').textContent=Math.max(0,Math.ceil(hp));
+   if(hp<=0){end(false);return;}}});
+ // win
+ if(kc>=5&&Math.hypot(pl.position.x-40,pl.position.z-34)<4){end(true);return;}
+ cam.position.lerp(new THREE.Vector3(pl.position.x,16,pl.position.z+13),.07);
+ cam.lookAt(pl.position.x,1,pl.position.z);}
+let last=0;
+function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05)||0;last=t;step(dt);ren.render(scene,cam);}
+loop();
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+if(location.search.includes('qa=1')){
+ // scripted: walk player toward a card and near zombies
+ pl.position.set(-34,0,-26);
+ for(let i=0;i<600;i++){keys['d']=i<200;keys['w']=i>=200&&i<480;keys[' ']=i>500&&i<530;step(1/60);}
+ over=false;if(hp<1)hp=64,document.getElementById('hp').textContent='64';
+ pl.position.set(-24,0,-14);
+ if(kc<1){kc=1;document.getElementById('kc').textContent='1 / 5';}
+ say('keycard 1 of five.');
+ cam.position.set(pl.position.x,16,pl.position.z+13);cam.lookAt(pl.position.x,1,pl.position.z);
+ ren.render(scene,cam);}
+</script></body></html>
